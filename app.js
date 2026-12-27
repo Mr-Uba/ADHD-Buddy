@@ -434,6 +434,153 @@ App.StuckFlow = (function () {
   };
 })();
 
+// ---- Timer: isolated, no DOM ----
+App.Timer = (function () {
+  let interval = null;
+
+  function start(minutes, onTick, onFinish) {
+    stop();
+    let left = Math.round(minutes * 60);
+    if (onTick) onTick(left);
+    interval = setInterval(() => {
+      left--;
+      if (onTick) onTick(left);
+      if (left <= 0) {
+        stop();
+        if (onFinish) onFinish();
+      }
+    }, 1000);
+  }
+
+  function stop() {
+    if (interval) {
+      clearInterval(interval);
+      interval = null;
+    }
+  }
+
+  return { start, stop };
+})();
+
+// ---- Stuck screen (the core) ----
+App.Views.stuck = function (app, params) {
+  const store = App.Store.load();
+  const task = store.tasks.find((t) => t.id === params.id);
+  if (!task) {
+    app.append(
+      App.el("p", { className: "muted", textContent: "Task not found." }),
+      App.btn("Back", "link", () => App.Router.go("home"))
+    );
+    return;
+  }
+
+  const flow = App.StuckFlow.start(task);
+  const settings = store.settings;
+
+  const stepText = App.el("p", { className: "step-text" });
+  const dots = App.el("div", { className: "dots" });
+  const timerText = App.el("p", { className: "timer muted" });
+
+  // Dot trail: one dot per step, filled = doneCount.
+  function renderDots() {
+    dots.textContent = "";
+    for (let i = 0; i < flow.total; i++) {
+      dots.append(
+        App.el("span", {
+          className: "dot" + (i < flow.doneCount ? " filled" : ""),
+        })
+      );
+    }
+  }
+
+  function renderStep() {
+    const step = flow.isFinished ? null : task.steps[flow.currentIndex];
+    if (flow.isFinished) {
+      finish();
+      return;
+    }
+    stepText.textContent = step;
+    renderDots();
+  }
+
+  function finish() {
+    App.Timer.stop();
+    if (settings.celebrations) {
+      app.textContent = "";
+      const done = App.el("div", { className: "stack done-screen" }, [
+        App.el("p", { className: "celebration", textContent: "🎉" }),
+        App.el("h1", { textContent: "You finished it." }),
+        App.el("p", {
+          className: "muted",
+          textContent: task.name + " — done. That's real.",
+        }),
+        App.btn("Back home", "primary", () => App.Router.go("home")),
+      ]);
+      app.append(done);
+    } else {
+      App.Router.go("home");
+    }
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  const doneBtn = App.btn("Done", "primary big", () => flow.next());
+  const skipBtn = App.btn("Skip", "", () => flow.skip());
+
+  let timerOn = false;
+  const timerBtn = App.btn("Timer", "", () => {
+    if (timerOn) {
+      App.Timer.stop();
+      timerOn = false;
+      timerText.textContent = "";
+      timerBtn.textContent = "Timer";
+    } else {
+      timerOn = true;
+      timerBtn.textContent = "Stop timer";
+      App.Timer.start(
+        settings.defaultTimerMinutes,
+        (left) => {
+          timerText.textContent = formatTime(left);
+        },
+        () => {
+          timerOn = false;
+          timerBtn.textContent = "Timer";
+          timerText.textContent = "Time's up.";
+        }
+      );
+    }
+  });
+
+  doneBtn.addEventListener("click", renderStep);
+  skipBtn.addEventListener("click", renderStep);
+
+  const controls = App.el(
+    "div",
+    { className: "controls" },
+    [doneBtn, skipBtn, timerBtn]
+  );
+
+  const main = App.el("div", { className: "stack stuck-screen" }, [
+    stepText,
+    dots,
+    timerText,
+    controls,
+    App.btn("Back", "link", () => {
+      App.Timer.stop();
+      App.Router.go("home");
+    }),
+  ]);
+
+  app.append(main);
+  renderStep();
+};
+
+App.Router.register("stuck", App.Views.stuck);
+
 // ---- Boot ----
 if (typeof document !== "undefined") {
   if (typeof location !== "undefined" && location.search.includes("test")) {
