@@ -173,9 +173,6 @@ App.runTests = function () {
   return fail === 0;
 };
 
-if (typeof location !== "undefined" && location.search.includes("test"))
-  App.runTests();
-
 // ---- Router ----
 App.Router = (function () {
   const views = {};
@@ -273,15 +270,6 @@ App.Views.home = function (app) {
 
 App.Router.register("home", App.Views.home);
 
-// ---- Boot ----
-if (typeof document !== "undefined") {
-  const stored = App.Store.load();
-  if (stored.settings.theme && stored.settings.theme !== "auto") {
-    document.documentElement.dataset.theme = stored.settings.theme;
-  }
-  App.Router.go("home");
-}
-
 // ---- Task helpers ----
 App.newTask = function (name, steps) {
   return {
@@ -377,3 +365,84 @@ App.Views.add = function (app) {
 };
 
 App.Router.register("add", App.Views.add);
+
+// ---- StuckFlow: pure state machine. No DOM, no storage, no timers. ----
+App.StuckFlow = (function () {
+  function start(task) {
+    const steps = (task && task.steps) || [];
+    const flow = {
+      task: task,
+      currentIndex: 0,
+      doneCount: 0,
+      total: steps.length,
+      isFinished: steps.length === 0,
+    };
+
+    flow.next = function () {
+      if (flow.isFinished) return null;
+      flow.currentIndex++;
+      flow.doneCount++;
+      if (flow.currentIndex >= flow.total) {
+        flow.isFinished = true;
+        return null;
+      }
+      return flow.task.steps[flow.currentIndex];
+    };
+
+    flow.skip = flow.next; // advances without distinguishing done/skip
+
+    return flow;
+  }
+
+  return { start };
+})();
+
+// ---- StuckFlow tests (added to runTests) ----
+(function () {
+  const outer = App.runTests;
+  App.runTests = function () {
+    const ok = outer();
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    let pass = 0,
+      fail = 0;
+    const check = (name, cond) => {
+      if (cond) pass++;
+      else {
+        fail++;
+        console.log("FAIL", name);
+      }
+    };
+
+    const task = { steps: ["a", "b", "c"] };
+    const f = App.StuckFlow.start(task);
+    check("3-step not finished", f.isFinished === false);
+    check("first next returns b", f.next() === "b");
+    check("second next returns c", f.next() === "c");
+    check("third next finishes", f.next() === null);
+    check("isFinished true", f.isFinished === true);
+    check("doneCount tracked", f.doneCount === 3);
+
+    const g = App.StuckFlow.start(task);
+    check("skip advances", g.skip() === "b" && g.skip() === "c");
+    check("skip finishes", g.skip() === null);
+
+    const e = App.StuckFlow.start({ steps: [] });
+    check("empty task finishes immediately", e.isFinished === true);
+
+    console.log(`StuckFlow: ${pass} passed, ${fail} failed`);
+    return ok && fail === 0;
+  };
+})();
+
+// ---- Boot ----
+if (typeof document !== "undefined") {
+  if (typeof location !== "undefined" && location.search.includes("test")) {
+    App.runTests();
+  } else {
+    const stored = App.Store.load();
+    if (stored.settings.theme && stored.settings.theme !== "auto") {
+      document.documentElement.dataset.theme = stored.settings.theme;
+    }
+    App.Router.go("home");
+  }
+}
