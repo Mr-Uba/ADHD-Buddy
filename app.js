@@ -47,3 +47,131 @@ App.Store = (function () {
 
   return { load, save, clear, defaultStore };
 })();
+
+// ---- Parser: pure functions. Never throws. ----
+App.Parser = (function () {
+  const TASK_PREFIX = /^\s*task\s*:\s*/i;
+  const BULLET = /^(\s*[-*•]\s*|\s*\d+\s*[.)]\s*)/;
+
+  function parse(text) {
+    try {
+      const lines = String(text || "").split(/\r?\n/);
+      let taskName = "";
+      const steps = [];
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (!taskName) {
+          const m = line.match(TASK_PREFIX);
+          if (m) {
+            const rest = line.slice(m[0].length).trim();
+            // "Task:" with nothing after it -> name stays empty, this line
+            // is not a step.
+            if (rest) taskName = rest;
+          } else {
+            taskName = line;
+          }
+          continue;
+        }
+        const stripped = line.replace(BULLET, "").trim();
+        if (stripped) steps.push(stripped);
+      }
+      return { taskName, steps };
+    } catch (e) {
+      return { taskName: "", steps: [] };
+    }
+  }
+
+  function isBackup(obj) {
+    return (
+      obj !== null &&
+      typeof obj === "object" &&
+      obj.version === 1 &&
+      Array.isArray(obj.tasks)
+    );
+  }
+
+  function serialize(store) {
+    return JSON.stringify(store, null, 2);
+  }
+
+  function parseBackup(text) {
+    try {
+      const obj = JSON.parse(text);
+      return isBackup(obj) ? obj : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  return { parse, isBackup, serialize, parseBackup };
+})();
+
+// ---- Tests: run with ?test or App.runTests() ----
+App.runTests = function () {
+  let pass = 0,
+    fail = 0;
+  function check(name, cond) {
+    if (cond) {
+      pass++;
+      console.log("PASS", name);
+    } else {
+      fail++;
+      console.log("FAIL", name);
+    }
+  }
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // Review Focus #1: no Task: line
+  check(
+    "first line becomes name, rest are steps",
+    eq(App.Parser.parse("Clean kitchen\n- one fork\none plate"), {
+      taskName: "Clean kitchen",
+      steps: ["one fork", "one plate"],
+    })
+  );
+
+  // Task: prefix (case-insensitive)
+  check(
+    "Task: prefix stripped",
+    eq(App.Parser.parse("Task: Dishes\n- one fork"), {
+      taskName: "Dishes",
+      steps: ["one fork"],
+    })
+  );
+
+  // Review Focus #2: mixed bullets
+  check(
+    "mixed bullets strip",
+    eq(App.Parser.parse("T\n- a\n* b\n1. c\n) d\n• e"), {
+      taskName: "T",
+      steps: ["a", "b", "c", "d", "e"],
+    })
+  );
+
+  // Bullet-only line yields no step
+  check(
+    "bullet-only line ignored",
+    eq(App.Parser.parse("T\n-\na"), { taskName: "T", steps: ["a"] })
+  );
+
+  // Review Focus #3: empty paste
+  check(
+    "empty paste",
+    eq(App.Parser.parse("   \n\n"), { taskName: "", steps: [] })
+  );
+
+  // Review Focus #5: backup validation
+  check("valid backup", App.Parser.isBackup(App.Store.defaultStore()));
+  check(
+    "wrong version rejected",
+    App.Parser.parseBackup(JSON.stringify({ version: 2, tasks: [] })) === null
+  );
+  check("garbage rejected", App.Parser.parseBackup("not json") === null);
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  return fail === 0;
+};
+
+if (typeof location !== "undefined" && location.search.includes("test"))
+  App.runTests();
