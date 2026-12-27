@@ -175,3 +175,109 @@ App.runTests = function () {
 
 if (typeof location !== "undefined" && location.search.includes("test"))
   App.runTests();
+
+// ---- Router ----
+App.Router = (function () {
+  const views = {};
+
+  function go(name, params) {
+    const view = views[name];
+    if (!view) {
+      console.error("Unknown view:", name);
+      return;
+    }
+    const app = document.getElementById("app");
+    app.textContent = "";
+    view(app, params || {});
+  }
+
+  function register(name, fn) {
+    views[name] = fn;
+  }
+
+  return { go, register };
+})();
+
+// ---- Small DOM helpers ----
+App.el = function (tag, props, children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props || {});
+  for (const child of [].concat(children || [])) {
+    if (child == null) continue;
+    node.append(child);
+  }
+  return node;
+};
+
+App.btn = function (label, cls, onclick) {
+  const b = App.el("button", { type: "button", textContent: label });
+  if (cls) b.className = cls;
+  if (onclick) b.addEventListener("click", onclick);
+  return b;
+};
+// ---- Home view ----
+App.Views = {};
+
+App.Views.home = function (app) {
+  const store = App.Store.load();
+
+  const stuckBtn = App.btn("I'm stuck — pick one thing", "primary big", () =>
+    App.Router.go("picker")
+  );
+
+  const main = App.el("div", { className: "stack" }, [stuckBtn]);
+
+  const favorites = store.tasks.filter((t) => t.favorite);
+  if (favorites.length) {
+    main.append(App.el("h2", { textContent: "Favorites" }));
+    for (const t of favorites) {
+      main.append(
+        App.btn(t.name, "task-row", () =>
+          App.Router.go("stuck", { id: t.id })
+        )
+      );
+    }
+  }
+
+  main.append(App.el("h2", { textContent: "All tasks" }));
+  if (store.tasks.length === 0) {
+    main.append(
+      App.el("p", {
+        className: "muted",
+        textContent:
+          "No tasks yet. Add one, or paste a list of tiny steps from an AI assistant.",
+      })
+    );
+  } else {
+    for (const t of store.tasks) {
+      main.append(
+        App.btn(t.name, "task-row", () =>
+          App.Router.go("stuck", { id: t.id })
+        )
+      );
+    }
+  }
+
+  const nav = App.el(
+    "nav",
+    { className: "nav" },
+    [
+      App.btn("Add task", "link", () => App.Router.go("add")),
+      App.btn("Import", "link", () => App.Router.go("import")),
+      App.btn("Settings", "link", () => App.Router.go("settings")),
+    ]
+  );
+
+  app.append(main, nav);
+};
+
+App.Router.register("home", App.Views.home);
+
+// ---- Boot ----
+if (typeof document !== "undefined") {
+  const stored = App.Store.load();
+  if (stored.settings.theme && stored.settings.theme !== "auto") {
+    document.documentElement.dataset.theme = stored.settings.theme;
+  }
+  App.Router.go("home");
+}
