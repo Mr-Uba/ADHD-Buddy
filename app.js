@@ -51,7 +51,7 @@ App.Store = (function () {
 // ---- Parser: pure functions. Never throws. ----
 App.Parser = (function () {
   const TASK_PREFIX = /^\s*task\s*:\s*/i;
-  const BULLET = /^(\s*[-*•]\s*|\s*\d+\s*[.)]\s*)/;
+  const BULLET = /^(\s*[-*•]\s*|\s*\d*\s*[.)]\s*)/;
 
   function parse(text) {
     try {
