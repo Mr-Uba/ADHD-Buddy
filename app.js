@@ -687,3 +687,121 @@ App.Views["import"] = function (app) {
 };
 
 App.Router.register("import", App.Views["import"]);
+
+// ---- Settings view ----
+App.Views.settings = function (app) {
+  const store = App.Store.load();
+  const main = App.el("div", { className: "stack" });
+  main.append(App.el("h1", { textContent: "Settings" }));
+
+  function persist() {
+    App.Store.save(store);
+  }
+
+  // Celebrations toggle
+  const celebCheck = App.el("input", {
+    type: "checkbox",
+    checked: store.settings.celebrations,
+  });
+  celebCheck.addEventListener("change", () => {
+    store.settings.celebrations = celebCheck.checked;
+    persist();
+  });
+  main.append(
+    App.el(
+      "label",
+      { className: "setting-row" },
+      [celebCheck, App.el("span", { textContent: "Celebrations" })]
+    )
+  );
+
+  // Default timer minutes
+  const timerSelect = App.el("select");
+  for (const m of [2, 5, 10, 15, 25]) {
+    const opt = App.el("option", {
+      value: String(m),
+      textContent: m + " min",
+    });
+    if (m === store.settings.defaultTimerMinutes) opt.selected = true;
+    timerSelect.append(opt);
+  }
+  timerSelect.addEventListener("change", () => {
+    store.settings.defaultTimerMinutes = Number(timerSelect.value);
+    persist();
+  });
+  main.append(
+    App.el(
+      "label",
+      { className: "setting-row" },
+      [App.el("span", { textContent: "Timer length" }), timerSelect]
+    )
+  );
+
+  // Theme
+  const themeSelect = App.el("select");
+  for (const t of ["auto", "light", "dark"]) {
+    const opt = App.el("option", { value: t, textContent: t });
+    if (t === (store.settings.theme || "auto")) opt.selected = true;
+    themeSelect.append(opt);
+  }
+  themeSelect.addEventListener("change", () => {
+    store.settings.theme = themeSelect.value;
+    persist();
+    if (themeSelect.value === "auto") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = themeSelect.value;
+    }
+  });
+  main.append(
+    App.el(
+      "label",
+      { className: "setting-row" },
+      [App.el("span", { textContent: "Theme" }), themeSelect]
+    )
+  );
+
+  // Export
+  const exportBtn = App.btn("Export backup", "primary", () => {
+    const date = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([App.Parser.serialize(App.Store.load())], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = App.el("a", { href: url, download: "adhdbuddy-backup-" + date + ".json" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+  main.append(exportBtn);
+
+  main.append(
+    App.btn("Import / restore", "link", () => App.Router.go("import"))
+  );
+
+  // Clear all (type-to-confirm)
+  const confirmInput = App.el("input", {
+    type: "text",
+    placeholder: "Type DELETE to confirm",
+  });
+  const clearBtn = App.btn("Clear all data", "", () => {
+    App.Store.clear();
+    App.Router.go("home");
+  });
+  clearBtn.disabled = true;
+  clearBtn.style.color = "var(--danger)";
+  confirmInput.addEventListener("input", () => {
+    clearBtn.disabled = confirmInput.value.trim() !== "DELETE";
+  });
+  main.append(
+    App.el("h2", { textContent: "Danger zone" }),
+    confirmInput,
+    clearBtn
+  );
+
+  main.append(App.btn("Back", "link", () => App.Router.go("home")));
+  app.append(main);
+};
+
+App.Router.register("settings", App.Views.settings);

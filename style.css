@@ -193,3 +193,14 @@ h2 {
 .done-screen { justify-content: center; text-align: center; }
 
 .celebration { font-size: 4rem; margin: 0; }
+
+/* Settings */
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--tap);
+}
+
+.setting-row input[type="checkbox"] { width: auto; }
+.setting-row select { width: auto; }
