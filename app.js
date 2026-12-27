@@ -281,3 +281,99 @@ if (typeof document !== "undefined") {
   }
   App.Router.go("home");
 }
+
+// ---- Task helpers ----
+App.newTask = function (name, steps) {
+  return {
+    id: "t_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: name,
+    steps: steps,
+    createdAt: Date.now(),
+    favorite: false,
+    avgMinutesDone: null,
+  };
+};
+
+// ---- Task picker ----
+App.Views.picker = function (app) {
+  const store = App.Store.load();
+  const favs = store.tasks.filter((t) => t.favorite);
+  const rest = store.tasks.filter((t) => !t.favorite);
+
+  const main = App.el("div", { className: "stack" });
+
+  if (store.tasks.length === 0) {
+    main.append(
+      App.el("p", {
+        className: "muted",
+        textContent: "Nothing to pick from yet. Add a task first.",
+      }),
+      App.btn("Add task", "primary", () => App.Router.go("add"))
+    );
+  } else {
+    if (favs.length) {
+      main.append(App.el("h2", { textContent: "Favorites" }));
+      for (const t of favs) main.append(taskRow(t));
+      main.append(App.el("h2", { textContent: "Other tasks" }));
+      for (const t of rest) main.append(taskRow(t));
+    } else {
+      for (const t of store.tasks) main.append(taskRow(t));
+    }
+  }
+
+  main.append(
+    App.btn("Back", "link", () => App.Router.go("home")),
+  );
+
+  app.append(main);
+
+  function taskRow(t) {
+    return App.btn(t.name, "task-row", () =>
+      App.Router.go("stuck", { id: t.id })
+    );
+  }
+};
+
+App.Router.register("picker", App.Views.picker);
+
+// ---- Add task ----
+App.Views.add = function (app) {
+  const nameInput = App.el("input", {
+    type: "text",
+    placeholder: "Task name (e.g. Clean kitchen)",
+  });
+  const stepsInput = App.el("textarea", {
+    placeholder: "One tiny step per line, e.g.\n- Put one fork in the sink\n- Wipe one counter",
+  });
+
+  const saveBtn = App.btn("Save task", "primary", () => {
+    const parsed = App.Parser.parse(
+      nameInput.value.trim() + "\n" + stepsInput.value
+    );
+    const name = nameInput.value.trim() || parsed.taskName;
+    const steps = parsed.steps;
+    if (!name || steps.length === 0) {
+      status.textContent = "Need at least a name and one step.";
+      return;
+    }
+    const store = App.Store.load();
+    store.tasks.push(App.newTask(name, steps));
+    App.Store.save(store);
+    App.Router.go("home");
+  });
+
+  const status = App.el("p", { className: "muted" });
+
+  const main = App.el("div", { className: "stack" }, [
+    App.el("h1", { textContent: "Add task" }),
+    nameInput,
+    stepsInput,
+    saveBtn,
+    status,
+    App.btn("Back", "link", () => App.Router.go("home")),
+  ]);
+
+  app.append(main);
+};
+
+App.Router.register("add", App.Views.add);
