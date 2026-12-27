@@ -593,3 +593,97 @@ if (typeof document !== "undefined") {
     App.Router.go("home");
   }
 }
+
+// ---- Import view ----
+App.Views["import"] = function (app) {
+  const main = App.el("div", { className: "stack" });
+  main.append(App.el("h1", { textContent: "Import" }));
+
+  // --- Mode 1: paste task text ---
+  const pasteArea = App.el("textarea", {
+    placeholder:
+      "Task: Clean kitchen\n- Put one fork in the sink\n- Wipe one counter",
+  });
+  const preview = App.el("p", { className: "muted" });
+
+  const saveImport = App.btn("Save task", "primary", () => {
+    const parsed = App.Parser.parse(pasteArea.value);
+    if (!parsed.taskName || parsed.steps.length === 0) return;
+    const store = App.Store.load();
+    store.tasks.push(App.newTask(parsed.taskName, parsed.steps));
+    App.Store.save(store);
+    App.Router.go("home");
+  });
+
+  pasteArea.addEventListener("input", () => {
+    const parsed = App.Parser.parse(pasteArea.value);
+    if (!pasteArea.value.trim()) {
+      preview.textContent = "Nothing to import yet.";
+      saveImport.disabled = true;
+    } else if (!parsed.taskName || parsed.steps.length === 0) {
+      preview.textContent =
+        "Couldn't read a task name + steps from that. Check the format: first line is the task, then one step per line.";
+      saveImport.disabled = true;
+    } else {
+      preview.textContent =
+        parsed.taskName + " — " + parsed.steps.length + " step(s): " +
+        parsed.steps.join(" · ");
+      saveImport.disabled = false;
+    }
+  });
+  saveImport.disabled = true;
+
+  main.append(
+    App.el("h2", { textContent: "Paste a task" }),
+    pasteArea,
+    preview,
+    saveImport
+  );
+
+  // --- Mode 2: restore a backup ---
+  const fileInput = App.el("input", { type: "file", accept: ".json" });
+  const backupArea = App.el("textarea", {
+    placeholder: "…or paste backup JSON here",
+  });
+  const backupStatus = App.el("p", { className: "muted" });
+
+  function tryRestore(text) {
+    const parsed = App.Parser.parseBackup(text);
+    if (!parsed) {
+      backupStatus.textContent =
+        "That doesn't look like an ADHDBuddy backup (or it's from a newer version). Nothing changed.";
+      return;
+    }
+    if (
+      !confirm(
+        "Replace ALL current data with this backup? This cannot be undone."
+      )
+    )
+      return;
+    App.Store.save(parsed);
+    backupStatus.textContent = "Backup restored.";
+    App.Router.go("home");
+  }
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => tryRestore(String(reader.result));
+    reader.readAsText(file);
+  });
+
+  backupArea.addEventListener("change", () => tryRestore(backupArea.value));
+
+  main.append(
+    App.el("h2", { textContent: "Restore a backup" }),
+    fileInput,
+    backupArea,
+    backupStatus,
+    App.btn("Back", "link", () => App.Router.go("home"))
+  );
+
+  app.append(main);
+};
+
+App.Router.register("import", App.Views["import"]);
