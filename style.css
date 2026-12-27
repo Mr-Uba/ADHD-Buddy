@@ -113,3 +113,38 @@ textarea { min-height: 7rem; resize: vertical; }
 a { color: var(--accent); }
 
 .muted { color: var(--text-dim); }
+/* Layout helpers */
+.stack { display: flex; flex-direction: column; gap: 0.75rem; flex: 1; }
+
+button.big {
+  min-height: 4rem;
+  font-size: 1.15rem;
+}
+
+button.task-row {
+  text-align: left;
+  width: 100%;
+}
+
+button.link {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  min-height: var(--tap);
+}
+
+nav.nav {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+h2 {
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  margin: 1rem 0 0;
+}
