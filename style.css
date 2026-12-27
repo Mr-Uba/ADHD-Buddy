@@ -204,3 +204,18 @@ h2 {
 
 .setting-row input[type="checkbox"] { width: auto; }
 .setting-row select { width: auto; }
+
+/* Task rows with favorite star */
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.row .task-row { flex: 1; }
+
+button.star {
+  min-width: var(--tap);
+  font-size: 1.3rem;
+  color: var(--accent);
+}

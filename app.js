@@ -227,13 +227,7 @@ App.Views.home = function (app) {
   const favorites = store.tasks.filter((t) => t.favorite);
   if (favorites.length) {
     main.append(App.el("h2", { textContent: "Favorites" }));
-    for (const t of favorites) {
-      main.append(
-        App.btn(t.name, "task-row", () =>
-          App.Router.go("stuck", { id: t.id })
-        )
-      );
-    }
+    for (const t of favorites) main.append(App.taskRow(t));
   }
 
   main.append(App.el("h2", { textContent: "All tasks" }));
@@ -246,13 +240,7 @@ App.Views.home = function (app) {
       })
     );
   } else {
-    for (const t of store.tasks) {
-      main.append(
-        App.btn(t.name, "task-row", () =>
-          App.Router.go("stuck", { id: t.id })
-        )
-      );
-    }
+    for (const t of store.tasks) main.append(App.taskRow(t));
   }
 
   const nav = App.el(
@@ -282,6 +270,24 @@ App.newTask = function (name, steps) {
   };
 };
 
+// Task row: name button + favorite star. Used by Home and picker.
+App.taskRow = function (t) {
+  const open = App.btn(t.name, "task-row", () =>
+    App.Router.go("stuck", { id: t.id })
+  );
+  const star = App.btn(t.favorite ? "★" : "☆", "star", () => {
+    const store = App.Store.load();
+    const found = store.tasks.find((x) => x.id === t.id);
+    if (found) {
+      found.favorite = !found.favorite;
+      App.Store.save(store);
+      App.Router.go("home");
+    }
+  });
+  star.setAttribute("aria-label", t.favorite ? "Unfavorite" : "Favorite");
+  return App.el("div", { className: "row" }, [open, star]);
+};
+
 // ---- Task picker ----
 App.Views.picker = function (app) {
   const store = App.Store.load();
@@ -301,11 +307,11 @@ App.Views.picker = function (app) {
   } else {
     if (favs.length) {
       main.append(App.el("h2", { textContent: "Favorites" }));
-      for (const t of favs) main.append(taskRow(t));
+      for (const t of favs) main.append(App.taskRow(t));
       main.append(App.el("h2", { textContent: "Other tasks" }));
-      for (const t of rest) main.append(taskRow(t));
+      for (const t of rest) main.append(App.taskRow(t));
     } else {
-      for (const t of store.tasks) main.append(taskRow(t));
+      for (const t of store.tasks) main.append(App.taskRow(t));
     }
   }
 
@@ -314,12 +320,6 @@ App.Views.picker = function (app) {
   );
 
   app.append(main);
-
-  function taskRow(t) {
-    return App.btn(t.name, "task-row", () =>
-      App.Router.go("stuck", { id: t.id })
-    );
-  }
 };
 
 App.Router.register("picker", App.Views.picker);
